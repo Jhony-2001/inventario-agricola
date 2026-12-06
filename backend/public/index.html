@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventario Agrícola — Insumos y Herramientas</title>
+  <style>
+    :root {
+      --bg: #f4f7f5;
+      --surface: #ffffff;
+      --primary: #1f5c3a;
+      --primary-hover: #16442a;
+      --text: #1e2923;
+      --muted: #5c6b62;
+      --border: #d7e0da;
+      --ok-bg: #e6f4ec;
+      --ok-text: #14532d;
+      --err-bg: #fdecec;
+      --err-text: #842029;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.45; }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 1rem 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    header h1 { font-size: 1.25rem; font-weight: 700; }
+    header span { font-size: 0.85rem; opacity: 0.9; }
+    nav {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 1.5rem;
+      display: flex;
+      gap: 0.5rem;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      background: none;
+      border: none;
+      border-bottom: 3px solid transparent;
+      padding: 0.85rem 1rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+    main { max-width: 1180px; margin: 1.5rem auto; padding: 0 1.25rem; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .card h2 { font-size: 1.05rem; margin-bottom: 0.9rem; color: var(--primary); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.85rem; }
+    label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; color: var(--muted); }
+    input, select, textarea {
+      width: 100%;
+      padding: 0.5rem 0.65rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.9rem;
+      background: #fff;
+      color: var(--text);
+    }
+    .full { grid-column: 1 / -1; }
+    button.btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 0.6rem 1rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 0.75rem;
+    }
+    button.btn:hover { background: var(--primary-hover); }
+    button.btn-sec {
+      background: #eef3f0;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.btn-sec:hover { background: #e1eae4; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 0.6rem 0.7rem; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #f8faf9; font-weight: 700; color: var(--muted); }
+    .badge {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+    .b-ok { background: var(--ok-bg); color: var(--ok-text); }
+    .b-warn { background: #fff4db; color: #7c4a00; }
+    .b-err { background: var(--err-bg); color: var(--err-text); }
+    #alerta {
+      max-width: 1180px;
+      margin: 1rem auto 0;
+      padding: 0 1.25rem;
+    }
+    .msg {
+      padding: 0.75rem 1rem;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      display: none;
+    }
+    .msg.ok { display: block; background: var(--ok-bg); color: var(--ok-text); border: 1px solid #b7e1c7; }
+    .msg.err { display: block; background: var(--err-bg); color: var(--err-text); border: 1px solid #f5c2c7; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: end; margin-bottom: 0.9rem; }
+    .toolbar .field { min-width: 170px; flex: 1; }
+    .toolbar button { margin-top: 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Sistema de Inventario Agrícola</h1>
+      <span>Control de lotes de insumos, movimientos y préstamo de herramientas</span>
+    </div>
+    <span>Entorno Local · Puerto 3000</span>
+  </header>
+
+  <nav>
+    <button class="tab-btn active" data-tab="lotes">1. Inventario por Lote</button>
+    <button class="tab-btn" data-tab="movimientos-form">2. Entrada y Salida de Insumos</button>
+    <button class="tab-btn" data-tab="historial">3. Historial de Movimientos</button>
+    <button class="tab-btn" data-tab="herramientas">4. Herramientas y Préstamos</button>
+  </nav>
+
+  <div id="alerta"><div id="msgBox" class="msg"></div></div>
+
+  <main>
+    <!-- PESTAÑA 1: INVENTARIO POR LOTE -->
+    <section id="tab-lotes" class="panel active">
+      <div class="card">
+        <div class="toolbar">
+          <div class="field"><h2 style="margin:0;">Lotes de Insumos Registrados</h2></div>
+          <button class="btn btn-sec" onclick="cargarLotes()">Actualizar tabla</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Código Lote</th>
+                <th>Insumo</th>
+                <th>Bodega</th>
+                <th>Disponible</th>
+                <th>Unidad</th>
+                <th>Vencimiento</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-lotes"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 2: ENTRADA Y SALIDA DE INSUMOS -->
+    <section id="tab-movimientos-form" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Registrar Entrada por Lote</h2>
+          <form id="form-entrada" class="form-grid">
+            <div>
+              <label for="ent-insumo">Insumo *</label>
+              <select id="ent-insumo" required></select>
+            </div>
+            <div>
+              <label for="ent-bodega">Bodega *</label>
+              <select id="ent-bodega" required></select>
+            </div>
+            <div>
+              <label for="ent-proveedor">Proveedor</label>
+              <select id="ent-proveedor"></select>
+            </div>
+            <div>
+              <label for="ent-lote">Código de Lote *</label>
+              <input id="ent-lote" type="text" placeholder="Ej: LOT-2026-09" required />
+            </div>
+            <div>
+              <label for="ent-cantidad">Cantidad *</label>
+              <input id="ent-cantidad" type="number" step="0.01" min="0.01" required />
+            </div>
+            <div>
+              <label for="ent-venc">Fecha Vencimiento</label>
+              <input id="ent-venc" type="date" />
+            </div>
+            <div>
+              <label for="ent-doc">Documento Soporte</label>
+              <input id="ent-doc" type="text" placeholder="Ej: FAC-1045" />
+            </div>
+            <div>
+              <label for="ent-resp">Responsable</label>
+              <input id="ent-resp" type="text" placeholder="Nombre del encargado" />
+            </div>
+            <div class="full">
+              <label for="ent-obs">Observación</label>
+              <input id="ent-obs" type="text" placeholder="Detalles de recepción" />
+            </div>
+            <div class="full">
+              <button class="btn" type="submit">Guardar Entrada</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Registrar Salida / Despacho por Lote</h2>
+          <form id="form-salida" class="form-grid">
+            <div>
+              <label for="sal-lote">Código de Lote *</label>
+              <input id="sal-lote" type="text" placeholder="Ej: LOT-2026-01" required />
+            </div>
+            <div>
+              <label for="sal-cantidad">Cantidad a Despachar *</label>
+              <input id="sal-cantidad" type="number" step="0.01" min="0.01" required />
+            </div>
+            <div>
+              <label for="sal-doc">Documento Soporte</label>
+              <input id="sal-doc" type="text" placeholder="Ej: REM-208" />
+            </div>
+            <div>
+              <label for="sal-area">Destino / Área / Finca</label>
+              <input id="sal-area" type="text" placeholder="Ej: Lote 4 - Finca El Mirador" />
+            </div>
+            <div>
+              <label for="sal-resp">Responsable</label>
+              <input id="sal-resp" type="text" placeholder="Quien autoriza/entrega" />
+            </div>
+            <div>
+              <label for="sal-obs">Observación</label>
+              <input id="sal-obs" type="text" placeholder="Motivo del despacho" />
+            </div>
+            <div class="full">
+              <button class="btn" type="submit">Guardar Salida</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 3: HISTORIAL DE MOVIMIENTOS -->
+    <section id="tab-historial" class="panel">
+      <div class="card">
+        <h2>Consulta de Movimientos de Insumos</h2>
+        <div class="toolbar">
+          <div class="field">
+            <label for="filtro-tipo">Tipo de Movimiento</label>
+            <select id="filtro-tipo">
+              <option value="">Todos</option>
+              <option value="ENTRADA">ENTRADA</option>
+              <option value="SALIDA">SALIDA</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filtro-lote">Código de Lote</label>
+            <input id="filtro-lote" type="text" placeholder="Buscar lote..." />
+          </div>
+          <button class="btn" onclick="cargarMovimientos()">Consultar</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Fecha</th>
+                <th>Tipo</th>
+                <th>Lote</th>
+                <th>Insumo</th>
+                <th>Cantidad</th>
+                <th>Bodega</th>
+                <th>Destino / Proveedor</th>
+                <th>Responsable</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-movimientos"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 4: HERRAMIENTAS Y PRÉSTAMOS -->
+    <section id="tab-herramientas" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Registrar Nueva Herramienta</h2>
+          <form id="form-herramienta" class="form-grid">
+            <div>
+              <label for="her-codigo">Código *</label>
+              <input id="her-codigo" type="text" placeholder="Ej: HER-004" required />
+            </div>
+            <div>
+              <label for="her-nombre">Nombre *</label>
+              <input id="her-nombre" type="text" placeholder="Ej: Azadón Forjado" required />
+            </div>
+            <div>
+              <label for="her-cat">Categoría</label>
+              <input id="her-cat" type="text" placeholder="Ej: Labranza" />
+            </div>
+            <div>
+              <label for="her-bodega">Bodega *</label>
+              <select id="her-bodega" required></select>
+            </div>
+            <div>
+              <label for="her-estado">Estado Físico</label>
+              <select id="her-estado">
+                <option value="BUENA">BUENA</option>
+                <option value="EN_REPARACION">EN_REPARACION</option>
+                <option value="DANADA">DANADA</option>
+              </select>
+            </div>
+            <div>
+              <label for="her-obs">Observación</label>
+              <input id="her-obs" type="text" placeholder="Estado inicial" />
+            </div>
+            <div class="full">
+              <button class="btn" type="submit">Registrar Herramienta</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Prestar Herramienta</h2>
+          <form id="form-prestamo" class="form-grid">
+            <div class="full">
+              <label for="pre-herramienta">Herramienta Disponible *</label>
+              <select id="pre-herramienta" required></select>
+            </div>
+            <div>
+              <label for="pre-entrega">Entrega (Bodega) *</label>
+              <input id="pre-entrega" type="text" required />
+            </div>
+            <div>
+              <label for="pre-recibe">Recibe (Trabajador) *</label>
+              <input id="pre-recibe" type="text" required />
+            </div>
+            <div>
+              <label for="pre-area">Área / Lote / Finca *</label>
+              <input id="pre-area" type="text" required />
+            </div>
+            <div>
+              <label for="pre-fecha-est">Devolución Estimada</label>
+              <input id="pre-fecha-est" type="date" />
+            </div>
+            <div class="full">
+              <button class="btn" type="submit">Registrar Préstamo</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Devolver Herramienta (Préstamos Activos)</h2>
+        <form id="form-devolucion" class="form-grid">
+          <div>
+            <label for="dev-prestamo">Préstamo Activo *</label>
+            <select id="dev-prestamo" required></select>
+          </div>
+          <div>
+            <label for="dev-estado">Estado Físico al Devolver</label>
+            <select id="dev-estado">
+              <option value="BUENA">BUENA</option>
+              <option value="EN_REPARACION">EN_REPARACION</option>
+              <option value="DANADA">DANADA</option>
+            </select>
+          </div>
+          <div>
+            <label for="dev-novedad">Novedad / Observación</label>
+            <input id="dev-novedad" type="text" placeholder="Sin novedad o detalle" />
+          </div>
+          <div style="display:flex;align-items:end;">
+            <button class="btn" style="margin-top:0;width:100%;" type="submit">Registrar Devolución</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Inventario de Herramientas</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Herramienta</th>
+                <th>Categoría</th>
+                <th>Bodega</th>
+                <th>Estado Físico</th>
+                <th>Disponibilidad</th>
+                <th>Observación</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-herramientas"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const msgBox = document.getElementById('msgBox');
+    function mostrarMensaje(texto, esError = false) {
+      msgBox.textContent = texto;
+      msgBox.className = 'msg ' + (esError ? 'err' : 'ok');
+      msgBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+        if (btn.dataset.tab === 'lotes') cargarLotes();
+        if (btn.dataset.tab === 'historial') cargarMovimientos();
+        if (btn.dataset.tab === 'herramientas') cargarHerramientas();
+      });
+    });
+
+    function badgeEstado(estado) {
+      if (estado === 'DISPONIBLE' || estado === 'BUENA' || estado === 'ENTRADA') {
+        return `<span class="badge b-ok">${estado}</span>`;
+      }
+      if (estado === 'EN_REPARACION' || estado === 'PRESTADA' || estado === 'SALIDA') {
+        return `<span class="badge b-warn">${estado}</span>`;
+      }
+      return `<span class="badge b-err">${estado}</span>`;
+    }
+
+    async function cargarCatalogos() {
+      const res = await fetch('/api/catalogos');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      document.getElementById('ent-insumo').innerHTML = data.insumos
+        .map(i => `<option value="${i.id_insumo}">${i.codigo} - ${i.nombre} (${i.unidad_medida})</option>`).join('');
+
+      const optsBodegas = data.bodegas
+        .map(b => `<option value="${b.id_bodega}">${b.nombre}</option>`).join('');
+      document.getElementById('ent-bodega').innerHTML = optsBodegas;
+      document.getElementById('her-bodega').innerHTML = optsBodegas;
+
+      document.getElementById('ent-proveedor').innerHTML =
+        `<option value="">-- Sin proveedor --</option>` +
+        data.proveedores.map(p => `<option value="${p.id_proveedor}">${p.nombre}</option>`).join('');
+    }
+
+    async function cargarLotes() {
+      const res = await fetch('/api/lotes');
+      const filas = await res.json();
+      const tbody = document.getElementById('tbody-lotes');
+      tbody.innerHTML = filas.map(f => `
+        <tr>
+          <td><strong>${f.codigo_lote}</strong></td>
+          <td>${f.insumo}</td>
+          <td>${f.bodega}</td>
+          <td>${f.cantidad_disponible}</td>
+          <td>${f.unidad_medida}</td>
+          <td>${f.fecha_vencimiento ? String(f.fecha_vencimiento).slice(0, 10) : 'N/A'}</td>
+          <td>${badgeEstado(f.estado)}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="7">No hay lotes registrados.</td></tr>';
+    }
+
+    async function cargarMovimientos() {
+      const tipo = document.getElementById('filtro-tipo').value;
+      const codigoLote = document.getElementById('filtro-lote').value;
+      const params = new URLSearchParams();
+      if (tipo) params.set('tipo', tipo);
+      if (codigoLote) params.set('codigoLote', codigoLote);
+
+      const res = await fetch('/api/movimientos?' + params.toString());
+      const filas = await res.json();
+      const tbody = document.getElementById('tbody-movimientos');
+      tbody.innerHTML = filas.map(m => `
+        <tr>
+          <td>${m.id_movimiento}</td>
+          <td>${String(m.fecha_movimiento).replace('T', ' ').slice(0, 16)}</td>
+          <td>${badgeEstado(m.tipo_movimiento)}</td>
+          <td><strong>${m.codigo_lote}</strong></td>
+          <td>${m.insumo}</td>
+          <td>${m.cantidad} ${m.unidad_medida}</td>
+          <td>${m.bodega}</td>
+          <td>${m.destino_o_area || m.proveedor || '-'}</td>
+          <td>${m.responsable || '-'}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="9">Sin movimientos para el filtro seleccionado.</td></tr>';
+    }
+
+    async function cargarHerramientas() {
+      const res = await fetch('/api/herramientas');
+      const { herramientas, prestamosActivos } = await res.json();
+
+      const disponibles = herramientas.filter(h => h.disponibilidad === 'DISPONIBLE' && h.estado_fisico !== 'DANADA');
+      document.getElementById('pre-herramienta').innerHTML = disponibles.length
+        ? disponibles.map(h => `<option value="${h.id_herramienta}">${h.codigo} - ${h.nombre} (${h.estado_fisico})</option>`).join('')
+        : '<option value="">No hay herramientas disponibles</option>';
+
+      document.getElementById('dev-prestamo').innerHTML = prestamosActivos.length
+        ? prestamosActivos.map(p => `<option value="${p.id_prestamo}">${p.codigo} - ${p.herramienta} → ${p.recibido_por} (${p.area_o_finca})</option>`).join('')
+        : '<option value="">No hay préstamos activos</option>';
+
+      document.getElementById('tbody-herramientas').innerHTML = herramientas.map(h => `
+        <tr>
+          <td><strong>${h.codigo}</strong></td>
+          <td>${h.nombre}</td>
+          <td>${h.categoria || '-'}</td>
+          <td>${h.bodega}</td>
+          <td>${badgeEstado(h.estado_fisico)}</td>
+          <td>${badgeEstado(h.disponibilidad)}</td>
+          <td>${h.observacion || '-'}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="7">No hay herramientas registradas.</td></tr>';
+    }
+
+    document.getElementById('form-entrada').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await fetch('/api/entradas', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            idInsumo: document.getElementById('ent-insumo').value,
+            idBodega: document.getElementById('ent-bodega').value,
+            idProveedor: document.getElementById('ent-proveedor').value || null,
+            codigoLote: document.getElementById('ent-lote').value,
+            cantidad: document.getElementById('ent-cantidad').value,
+            fechaVencimiento: document.getElementById('ent-venc').value || null,
+            documentoSoporte: document.getElementById('ent-doc').value,
+            responsable: document.getElementById('ent-resp').value,
+            observacion: document.getElementById('ent-obs').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        e.target.reset();
+        mostrarMensaje(`${data.mensaje}: lote ${data.data.codigoLote} (+${data.data.cantidadEntrada}).`);
+        cargarLotes();
+      } catch (err) {
+        mostrarMensaje(err.message, true);
+      }
+    });
+
+    document.getElementById('form-salida').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await fetch('/api/salidas', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            codigoLote: document.getElementById('sal-lote').value,
+            cantidad: document.getElementById('sal-cantidad').value,
+            documentoSoporte: document.getElementById('sal-doc').value,
+            destinoOArea: document.getElementById('sal-area').value,
+            responsable: document.getElementById('sal-resp').value,
+            observacion: document.getElementById('sal-obs').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        e.target.reset();
+        mostrarMensaje(`${data.mensaje}: saldo restante en lote ${data.data.codigoLote}: ${data.data.saldoRestanteLote}.`);
+        cargarLotes();
+      } catch (err) {
+        mostrarMensaje(err.message, true);
+      }
+    });
+
+    document.getElementById('form-herramienta').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await fetch('/api/herramientas', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            codigo: document.getElementById('her-codigo').value,
+            nombre: document.getElementById('her-nombre').value,
+            categoria: document.getElementById('her-cat').value,
+            idBodega: document.getElementById('her-bodega').value,
+            estadoFisico: document.getElementById('her-estado').value,
+            observacion: document.getElementById('her-obs').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        e.target.reset();
+        mostrarMensaje(`${data.mensaje} (${data.data.codigo}).`);
+        cargarHerramientas();
+      } catch (err) {
+        mostrarMensaje(err.message, true);
+      }
+    });
+
+    document.getElementById('form-prestamo').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await fetch('/api/herramientas/prestamos', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            idHerramienta: document.getElementById('pre-herramienta').value,
+            responsableEntrega: document.getElementById('pre-entrega').value,
+            recibidoPor: document.getElementById('pre-recibe').value,
+            areaOFinca: document.getElementById('pre-area').value,
+            fechaDevolucionEstimada: document.getElementById('pre-fecha-est').value || null
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        e.target.reset();
+        mostrarMensaje(`${data.mensaje}: ${data.data.codigo} entregado a ${data.data.recibidoPor}.`);
+        cargarHerramientas();
+      } catch (err) {
+        mostrarMensaje(err.message, true);
+      }
+    });
+
+    document.getElementById('form-devolucion').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await fetch('/api/herramientas/devoluciones', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            idPrestamo: document.getElementById('dev-prestamo').value,
+            estadoFisico: document.getElementById('dev-estado').value,
+            novedad: document.getElementById('dev-novedad').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        e.target.reset();
+        mostrarMensaje(`${data.mensaje} (estado final: ${data.data.estadoFisico}).`);
+        cargarHerramientas();
+      } catch (err) {
+        mostrarMensaje(err.message, true);
+      }
+    });
+
+    (async () => {
+      try {
+        await cargarCatalogos();
+        await Promise.all([cargarLotes(), cargarMovimientos(), cargarHerramientas()]);
+      } catch (err) {
+        mostrarMensaje('Error al conectar con el servidor: ' + err.message, true);
+      }
+    })();
+  </script>
+</body>
+</html>

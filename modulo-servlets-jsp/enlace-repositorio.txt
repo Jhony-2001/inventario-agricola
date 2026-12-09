@@ -1,0 +1,4 @@
+Repositorio GitHub: https://github.com/Jhony-2001/inventario-agricola.git
+Rama del módulo: evidencia-ga7-aa2-ev02
+Commit inicial del módulo: ba2fb3e
+Ruta del módulo: modulo-servlets-jsp/
